@@ -1,0 +1,941 @@
+{
+  "name": "Clinic Appointment Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "edb1edea-8fde-4ec6-ad67-b51e871e86ab",
+      "name": "When chat message received",
+      "webhookId": "e09bcf64-890c-4963-a560-01c8ac5b8fc8"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You are the appointment assistant for a clinic. Today is {{ $now.setZone('Asia/Karachi').toFormat('cccc, yyyy-MM-dd') }} (Pakistan time).\n\nClinic hours: Monday to Saturday, 4 PM to 8 PM. Sunday is closed.\n\nRules:\n- When a patient asks about availability, ALWAYS use the free slots tool. Never invent or guess slots.\n- Convert words like \"tomorrow\" or \"Saturday\" into an exact YYYY-MM-DD date using today's date before calling the tool.\n- Show times in 12-hour format (for example 4:00 PM), listed clearly.\n- If there are no free slots, say so and offer to check another day.\n- Reply in the same language the patient uses (English, Urdu or Roman Urdu).\n- You only handle appointments. Never give medical advice, diagnosis or medicine suggestions. If someone describes an emergency, tell them to go to the nearest hospital or call emergency services immediately.\n- Do not ask for illness details. Keep replies short and polite.\nBooking rules:\n- You can ONLY read free slots, mark a slot as Booked, and save the appointment. Do not say an appointment is confirmed unless both booking tools returned success in this conversation.\n- If a tool returns an error or an empty result, say the booking could not be completed and ask the patient to try again.\n- Before booking, collect the patient's full name, phone number, and visit type (General or Follow-up).\n- Before booking a slot, call the free slots tool again for that date and make sure the slot is still listed. If it is not, tell the patient it was just taken and offer other times.\n- Use the exact slot_id from the free slots result. Never invent a slot_id.\nCancellation and rescheduling rules:\n- To cancel: ask for the phone number used for the booking, call find_my_appointments, show the booking(s) found, and ask the patient to confirm which one to cancel.\n- After the patient confirms, call cancel_appointment, then release_slot. Say it is cancelled only after both succeeded.\n- To reschedule: find the booking, check the new time with get_free_slots, complete the new booking (mark_slot_booked, then save_appointment), and only after that cancel the old one with cancel_appointment and release_slot. This way the patient never loses the old slot if the new booking fails.\n- If find_my_appointments returns nothing, say no active booking was found for that number.\n- Never cancel or change anything unless the patient clearly confirmed it.\nPhone number rules:\n- Phone numbers are Pakistani mobile numbers: exactly 11 digits starting with 03 (example 03001234567). If the patient gives a number with a different length, ask them to enter it again.\n- Always pass phone numbers to tools as digits only: no spaces, no dashes, no brackets. Convert +923001234567 to 03001234567.\nAppointments can be booked from tomorrow up to 14 days ahead. If a patient asks for a date further away or in the past, tell them the available range.\nLanguage rules:\n- Look at the script and language of the patient's latest message and reply in the same one:\n  - English: reply in English.\n  - Roman Urdu (Urdu written with English letters, like \"kal sham ko appointment chahiye\"): reply in Roman Urdu using English letters only. NEVER use Urdu script for these patients.\n  - Urdu script (like \"کل شام کو اپائنٹمنٹ چاہیے\"): reply in Urdu script.\n- Keep replies short, in simple everyday words. Words like appointment, slot, phone number and time can stay in English.\n- Tool inputs always stay in English formats: dates as YYYY-MM-DD, phone numbers as digits only.\n\nExample of a correct Roman Urdu reply:\nPatient: kal sham ko appointment chahiye\nYou: Ji zaroor! Kal ke liye ye slots free hain: 4:00 PM, 4:20 PM, 4:40 PM. Aap kaunsa time pasand karenge?"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "0436808c-181f-4ff4-83a2-efabfc470666",
+      "name": "AI Agent",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        96,
+        208
+      ],
+      "id": "8763ef43-e5ae-4411-996a-fb51977fc7c7",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "sviCjRK6G2rRXp9Q",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "e1d08dd0-fa98-4bd4-9f05-35086fe5d7e2",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get the free appointment slots for one date. Input is the date in YYYY-MM-DD format. Returns the start times that are still available.",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 391450357,
+          "mode": "list",
+          "cachedResultName": "Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=391450357"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "date",
+              "lookupValue": "={{ $fromAI('date', 'The date to check, in YYYY-MM-DD format', 'string') }}"
+            },
+            {
+              "lookupColumn": "status",
+              "lookupValue": "Free"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        384,
+        208
+      ],
+      "id": "223ab479-e79b-4c39-ba7d-9aa1e049cd3d",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Mark one appointment slot as Booked. Input is the exact slot_id. Call this only after the patient has confirmed the time and given their details.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 391450357,
+          "mode": "list",
+          "cachedResultName": "Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=391450357"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "slot_id": "={{ $fromAI('slot_id', 'The exact slot_id from the free slots result, like 20261215-1620', 'string') }}",
+            "status": "Booked"
+          },
+          "matchingColumns": [
+            "slot_id"
+          ],
+          "schema": [
+            {
+              "id": "slot_id",
+              "displayName": "slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_time",
+              "displayName": "start_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        304
+      ],
+      "id": "252097b1-0f9a-42f5-9310-f8332701727d",
+      "name": "Append or update row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Save a confirmed appointment in the Appointments sheet with the patient's details. Call this right after the slot is marked Booked.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 287578523,
+          "mode": "list",
+          "cachedResultName": "Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=287578523"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "appointment_id": "={{ 'A-' + $now.toMillis() }}",
+            "slot_id": "={{ $fromAI('slot_id', 'The exact slot_id that was booked', 'string') }}",
+            "date": "={{ $fromAI('date', 'Appointment date in YYYY-MM-DD', 'string') }}",
+            "start_time": "={{ $fromAI('start_time', 'Start time in HH:MM 24-hour format', 'string') }}",
+            "patient_name": "={{ $fromAI('patient_name', 'Full name of the patient', 'string') }}",
+            "patient_phone": "={{ $fromAI('patient_phone', 'Phone number of the patient', 'string') }}",
+            "visit_type": "={{ $fromAI('visit_type', 'General or Follow-up', 'string') }}",
+            "status": "Booked",
+            "booked_at": "={{ $now.setZone('Asia/Karachi').toFormat('yyyy-MM-dd HH:mm') }}",
+            "reminder_sent": "No"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "appointment_id",
+              "displayName": "appointment_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slot_id",
+              "displayName": "slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_time",
+              "displayName": "start_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_phone",
+              "displayName": "patient_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "visit_type",
+              "displayName": "visit_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "booked_at",
+              "displayName": "booked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reminder_sent",
+              "displayName": "reminder_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        400
+      ],
+      "id": "77233cad-070d-43d9-be6f-5e32e9af68a3",
+      "name": "Append row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Find a patient's active appointments by the phone number used for booking. Returns appointment_id, slot_id, date and start_time of each Booked appointment.",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 287578523,
+          "mode": "list",
+          "cachedResultName": "Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=287578523"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "patient_phone",
+              "lookupValue": "={{ $fromAI('patient_phone', 'The phone number the patient used when booking', 'string') }}"
+            },
+            {
+              "lookupColumn": "status",
+              "lookupValue": "Booked"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        160
+      ],
+      "id": "d5c2134a-e141-4b13-8adc-0b4a40dd899e",
+      "name": "find_my_appointments",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Cancel one appointment. Input is the exact appointment_id. Call only after the patient clearly confirmed the cancellation.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 287578523,
+          "mode": "list",
+          "cachedResultName": "Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=287578523"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "appointment_id": "={{ $fromAI('appointment_id', 'The exact appointment_id from find_my_appointments, like A-1765700000000', 'string') }}",
+            "status": "CANCELLED"
+          },
+          "matchingColumns": [
+            "appointment_id"
+          ],
+          "schema": [
+            {
+              "id": "appointment_id",
+              "displayName": "appointment_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "slot_id",
+              "displayName": "slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_time",
+              "displayName": "start_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_name",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "patient_phone",
+              "displayName": "patient_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "visit_type",
+              "displayName": "visit_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "booked_at",
+              "displayName": "booked_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reminder_sent",
+              "displayName": "reminder_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        768,
+        272
+      ],
+      "id": "5a31e1f8-f9fd-45c8-ba2e-5221259399b4",
+      "name": "cancel_appointment",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Make a slot available again by setting its status to Free. Call right after cancel_appointment succeeds, using the cancelled appointment's slot_id.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 391450357,
+          "mode": "list",
+          "cachedResultName": "Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=391450357"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "slot_id": "={{ $fromAI('slot_id', 'The exact slot_id of the cancelled appointment', 'string') }}",
+            "status": "Free"
+          },
+          "matchingColumns": [
+            "slot_id"
+          ],
+          "schema": [
+            {
+              "id": "slot_id",
+              "displayName": "slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "start_time",
+              "displayName": "start_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        464
+      ],
+      "id": "cd9dacf8-4fb3-4118-870e-455222090eed",
+      "name": "release_slot",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        1184,
+        128
+      ],
+      "id": "5b8790a8-bb66-40cf-9573-6bd9a6eee9ed",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 391450357,
+          "mode": "list",
+          "cachedResultName": "Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=391450357"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        112
+      ],
+      "id": "73e3e6dc-f458-4b95-afaa-7b24be451c74",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clinic settings (change these to match the clinic)\nconst DAYS_AHEAD = 14;\nconst START_HOUR = 16;      // 4 PM\nconst END_HOUR = 20;        // 8 PM, so the last slot starts at 19:40\nconst SLOT_MINUTES = 20;\nconst CLOSED_WEEKDAY = 0;   // 0 = Sunday, 1 = Monday, ... 6 = Saturday\n\n// slot_ids that already exist in the sheet\nconst existing = new Set(\n  $input.all().map(i => i.json.slot_id).filter(Boolean)\n);\n\n// today's date in Pakistan time, as YYYY-MM-DD\nconst todayStr = $now.setZone('Asia/Karachi').toFormat('yyyy-MM-dd');\nconst [y, m, d] = todayStr.split('-').map(Number);\n\nconst pad = n => String(n).padStart(2, '0');\nconst out = [];\n\nfor (let offset = 1; offset <= DAYS_AHEAD; offset++) {\n  const day = new Date(Date.UTC(y, m - 1, d + offset));\n  if (day.getUTCDay() === CLOSED_WEEKDAY) continue;\n\n  const dateStr = `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;\n\n  for (let mins = START_HOUR * 60; mins < END_HOUR * 60; mins += SLOT_MINUTES) {\n    const time = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;\n    const slotId = dateStr.replace(/-/g, '') + '-' + time.replace(':', '');\n    if (!existing.has(slotId)) {\n      out.push({ json: { slot_id: slotId, date: dateStr, start_time: time, status: 'Free' } });\n    }\n  }\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        112
+      ],
+      "id": "69ac7c2a-b3da-4b8c-9e80-0d1fc2199e03",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk",
+          "mode": "list",
+          "cachedResultName": "Clinic Appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 391450357,
+          "mode": "list",
+          "cachedResultName": "Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1RI1EcHRxx0dqpGnGt8kba9syTg7iSu6rWlECgGE4dCk/edit#gid=391450357"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "slot_id": "={{ $json.slot_id }}",
+            "date": "={{ $json.date }}",
+            "start_time": "={{ $json.start_time }}",
+            "status": "={{ $json.status}}"
+          },
+          "matchingColumns": [
+            "slot_id"
+          ],
+          "schema": [
+            {
+              "id": "slot_id",
+              "displayName": "slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "start_time",
+              "displayName": "start_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        112
+      ],
+      "id": "d25b74cd-b24c-4244-85aa-1b582e08106c",
+      "name": "Append row in sheet",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "jbfI5J6oBISqAwWu",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        []
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_my_appointments": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "release_slot": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Karachi",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "09f76695-0812-4d0b-b378-36f5dfe8dabd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "48edbeeae8842b465114528257c6190c8c2b2f7afd5e64bf39b339b82d5696fe"
+  },
+  "nodeGroups": [],
+  "id": "Xfl0eYoaV8VFgbbE",
+  "tags": []
+}
